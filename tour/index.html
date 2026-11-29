@@ -1,0 +1,1568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Patient File: Amisha's Valentine</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg: #050d0b;
+      --panel: #0b1a16;
+      --panel-2: #0f231d;
+      --line: rgba(57, 255, 136, 0.18);
+      --green: #39ff88;
+      --cyan: #3ee6ff;
+      --yellow: #ffd54a;
+      --pink: #ff5c8a;
+      --red: #ff3b3b;
+      --text: #dcf7ea;
+      --muted: #86ab9c;
+      --mono: "Share Tech Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+      --hand: "Caveat", "Segoe Print", cursive;
+      --sans: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    body::before {
+      /* faint monitor grid */
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background:
+        repeating-linear-gradient(0deg, rgba(57,255,136,0.04) 0 1px, transparent 1px 28px),
+        repeating-linear-gradient(90deg, rgba(57,255,136,0.04) 0 1px, transparent 1px 28px);
+      z-index: 0;
+    }
+
+    button { font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+
+    /* ---------------- Monitor header ---------------- */
+
+    #monitor {
+      position: relative;
+      z-index: 20;
+      flex: 0 0 auto;
+      display: flex;
+      align-items: stretch;
+      gap: 10px;
+      padding: 8px 12px;
+      padding-top: max(8px, env(safe-area-inset-top));
+      background: rgba(5, 13, 11, 0.92);
+      border-bottom: 1px solid var(--line);
+      transition: background 0.3s ease, border-color 0.3s ease;
+    }
+
+    .ecg-wrap {
+      position: relative;
+      flex: 1 1 auto;
+      min-width: 0;
+      height: 64px;
+    }
+
+    #ecg { width: 100%; height: 100%; display: block; }
+
+    .ecg-label {
+      position: absolute;
+      top: 0;
+      left: 0;
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    #status { color: var(--green); }
+
+    .vitals {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      font-family: var(--mono);
+    }
+
+    .vital { display: flex; flex-direction: column; align-items: flex-end; line-height: 1; }
+    .vital .label { font-size: 11px; color: var(--muted); letter-spacing: 0.08em; }
+    .vital .value { font-size: 36px; }
+    .vital .unit { font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+    .vital.hr .value { color: var(--green); min-width: 2.2ch; text-align: right; }
+    .vital.spo2 .value { color: var(--cyan); font-size: 26px; }
+
+    #beat-heart {
+      display: inline-block;
+      color: var(--pink);
+      transition: transform 0.08s ease;
+    }
+    #beat-heart.pulse { transform: scale(1.5); }
+
+    #sound {
+      align-self: center;
+      background: transparent;
+      border: 1px solid var(--line);
+      color: var(--text);
+      border-radius: 10px;
+      font-size: 18px;
+      width: 40px;
+      height: 40px;
+      flex: 0 0 auto;
+    }
+
+    body.alarm #monitor {
+      background: rgba(80, 0, 0, 0.92);
+      border-color: var(--red);
+      animation: alarmFlash 0.5s steps(2) infinite;
+    }
+    body.alarm .vital.hr .value,
+    body.alarm #status { color: var(--red); }
+
+    @keyframes alarmFlash {
+      50% { background: rgba(5, 13, 11, 0.92); }
+    }
+
+    @media (max-width: 420px) {
+      .vital.spo2 { display: none; }
+      .vital .value { font-size: 30px; }
+    }
+
+    /* ---------------- Tour steps ---------------- */
+
+    #tour {
+      position: relative;
+      z-index: 1;
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+
+    .step {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      overflow-y: auto;
+      padding: 20px 16px 110px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .step.active {
+      display: flex;
+      animation: stepIn 0.6s ease both; /* opacity only: a transform here would break the runaway button */
+    }
+
+    .inner {
+      margin: auto;
+      width: 100%;
+      max-width: 640px;
+      text-align: center;
+    }
+
+    @keyframes stepIn { from { opacity: 0; } to { opacity: 1; } }
+
+    .tag {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      color: var(--muted);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 4px 12px;
+      margin-bottom: 14px;
+      text-transform: uppercase;
+    }
+
+    h1, h2 {
+      margin: 0 0 12px;
+      line-height: 1.2;
+      color: var(--text);
+    }
+    h1 { font-size: clamp(28px, 7vw, 44px); }
+    h2 { font-size: clamp(24px, 6vw, 34px); }
+
+    .lead {
+      font-size: clamp(16px, 4.2vw, 19px);
+      line-height: 1.6;
+      color: var(--text);
+      margin: 8px auto;
+      max-width: 520px;
+    }
+
+    .muted { color: var(--muted); }
+    .pink { color: var(--pink); }
+    .green { color: var(--green); }
+    .cyan { color: var(--cyan); }
+    .yellow { color: var(--yellow); }
+    .mono { font-family: var(--mono); }
+
+    .reveal { opacity: 0; transform: translateY(14px); transition: opacity 0.8s ease, transform 0.8s ease; }
+    .reveal.show { opacity: 1; transform: none; }
+
+    .primary {
+      background: var(--green);
+      color: #04140d;
+      border: none;
+      border-radius: 999px;
+      font-size: 18px;
+      font-weight: bold;
+      padding: 14px 30px;
+      box-shadow: 0 0 24px rgba(57, 255, 136, 0.35);
+    }
+    .primary:hover { filter: brightness(1.08); }
+
+    /* Gate */
+    .file-card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 28px 22px;
+      text-align: left;
+      font-family: var(--mono);
+      font-size: 15px;
+      line-height: 1.9;
+      margin: 18px auto 24px;
+      max-width: 420px;
+    }
+    .file-card b { color: var(--muted); font-weight: normal; display: inline-block; min-width: 9ch; }
+
+    #pw {
+      display: block;
+      margin: 0 auto 14px;
+      width: min(280px, 100%);
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 16px;
+      text-align: center;
+    }
+    #pw[hidden] { display: none; }
+    #pw-msg { min-height: 1.4em; font-family: var(--mono); font-size: 14px; color: var(--red); }
+    .shake { animation: shake 0.4s; }
+    @keyframes shake {
+      20%, 60% { transform: translateX(-8px); }
+      40%, 80% { transform: translateX(8px); }
+    }
+
+    /* Admission */
+    #heart-ecg { width: 100%; max-width: 600px; height: auto; margin: 10px 0 6px; overflow: visible; }
+    #heart-ecg path {
+      fill: none;
+      stroke: var(--green);
+      stroke-width: 3;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+      filter: drop-shadow(0 0 6px rgba(57, 255, 136, 0.8));
+    }
+    #heart-ecg path.done { stroke: var(--pink); filter: drop-shadow(0 0 8px rgba(255, 92, 138, 0.9)); transition: stroke 1s ease, filter 1s ease; }
+
+    .chart-lines {
+      text-align: left;
+      font-family: var(--mono);
+      font-size: 15px;
+      line-height: 1.9;
+      max-width: 460px;
+      margin: 8px auto 0;
+    }
+    .chart-lines b { color: var(--muted); font-weight: normal; }
+
+    /* Distance */
+    #gps { width: 100%; max-width: 340px; height: auto; display: block; margin: 4px auto 8px; }
+    #gps .gridline { stroke: rgba(57, 255, 136, 0.09); stroke-width: 1; }
+    #gps .route { stroke: var(--pink); stroke-width: 2.5; stroke-dasharray: 6 6; fill: none; }
+    #gps .blip { fill: var(--green); }
+    #gps .ring {
+      fill: none;
+      stroke: var(--green);
+      stroke-width: 2;
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: ring 1.8s ease-out infinite;
+    }
+    #gps .ring.her { stroke: var(--pink); }
+    #gps .blip.her { fill: var(--pink); }
+    #gps text { font-family: var(--mono); fill: var(--text); font-size: 13px; }
+    #gps text.coord { fill: var(--muted); font-size: 10px; }
+    @keyframes ring { from { transform: scale(0.6); opacity: 1; } to { transform: scale(2.6); opacity: 0; } }
+
+    .big-number {
+      font-family: var(--mono);
+      font-size: clamp(40px, 12vw, 64px);
+      line-height: 1;
+      color: var(--yellow);
+      text-shadow: 0 0 18px rgba(255, 213, 74, 0.45);
+    }
+    .big-number.pinkglow { color: var(--pink); text-shadow: 0 0 22px rgba(255, 92, 138, 0.6); }
+
+    /* Heartbeats */
+    .counters {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin: 18px auto;
+      max-width: 460px;
+    }
+    .counter {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 4px;
+      font-family: var(--mono);
+    }
+    .counter .n { font-size: clamp(20px, 6vw, 28px); color: var(--cyan); }
+    .counter .l { font-size: 11px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+
+    /* Vitals */
+    .tiles {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-top: 16px;
+      text-align: left;
+    }
+    @media (min-width: 620px) { .tiles { grid-template-columns: repeat(3, 1fr); } }
+    .tile {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-left: 4px solid var(--c, var(--green));
+      border-radius: 12px;
+      padding: 12px;
+      font-family: var(--mono);
+    }
+    .tile .k { font-size: 11px; letter-spacing: 0.08em; color: var(--muted); text-transform: uppercase; }
+    .tile .v { font-size: 26px; color: var(--c, var(--green)); margin: 4px 0; }
+    .tile .d { font-family: var(--sans); font-size: 14px; color: var(--text); line-height: 1.4; }
+
+    /* Prescription */
+    .rx {
+      position: relative;
+      background: #fffdf6;
+      color: #2a2a3a;
+      border-radius: 6px;
+      padding: 22px 22px 26px;
+      text-align: left;
+      max-width: 460px;
+      margin: 10px auto 0;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+      transform: rotate(-1.2deg);
+      background-image: repeating-linear-gradient(transparent 0 33px, rgba(70, 110, 200, 0.18) 33px 34px);
+    }
+    .rx-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      border-bottom: 2px solid #c62828;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+      font-family: var(--sans);
+    }
+    .rx-head strong { color: #c62828; font-size: 18px; }
+    .rx-head span { font-size: 12px; color: #666; }
+    .rx-meta { font-size: 13px; color: #555; margin-bottom: 6px; font-family: var(--sans); }
+    .rx-symbol { font-family: Georgia, serif; font-size: 44px; color: #c62828; line-height: 1; }
+    .rx ol { margin: 4px 0 8px; padding-left: 22px; font-family: var(--hand); font-size: 26px; line-height: 34px; color: #1b2a6b; }
+    .rx .refill { font-family: var(--hand); font-size: 24px; color: #1b2a6b; }
+    .rx .sign { text-align: right; font-family: var(--hand); font-size: 30px; color: #1b2a6b; margin-top: 6px; }
+    .stamp {
+      position: absolute;
+      left: 22px;
+      bottom: 26px;
+      border: 3px solid rgba(198, 40, 40, 0.75);
+      color: rgba(198, 40, 40, 0.75);
+      font-family: var(--mono);
+      font-size: 16px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      transform: rotate(-10deg);
+      letter-spacing: 0.1em;
+    }
+
+    /* Case history */
+    .timeline { position: relative; text-align: left; margin: 18px auto 0; max-width: 520px; padding-left: 26px; }
+    .timeline::before {
+      content: "";
+      position: absolute;
+      left: 8px;
+      top: 6px;
+      bottom: 6px;
+      width: 2px;
+      background: linear-gradient(var(--green), var(--pink));
+    }
+    .entry { position: relative; margin-bottom: 18px; }
+    .entry::before {
+      content: "";
+      position: absolute;
+      left: -24px;
+      top: 6px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--pink);
+      box-shadow: 0 0 10px var(--pink);
+    }
+    .entry .when { font-family: var(--mono); font-size: 12px; color: var(--muted); letter-spacing: 0.08em; }
+    .entry .what { font-size: 18px; font-weight: bold; margin: 2px 0 6px; }
+    .entry .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .entry img { display: block; width: 100%; max-height: 280px; object-fit: cover; }
+    .entry .ph {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 120px;
+      font-size: 34px;
+      background: var(--panel-2);
+      color: var(--muted);
+    }
+    .entry .txt { padding: 10px 12px; line-height: 1.5; font-size: 15px; }
+
+    /* Open-when */
+    .envelopes {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-top: 18px;
+    }
+    @media (min-width: 620px) { .envelopes { grid-template-columns: repeat(3, 1fr); } }
+    .envelope {
+      position: relative;
+      background: #f6e3d3;
+      color: #5a2b2b;
+      border: none;
+      border-radius: 10px;
+      padding: 42px 12px 16px;
+      font-size: 15px;
+      line-height: 1.35;
+      text-align: center;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+      transition: transform 0.2s ease;
+      overflow: hidden;
+    }
+    .envelope::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 34px;
+      background: #ecd0bb;
+      clip-path: polygon(0 0, 100% 0, 50% 100%);
+    }
+    .envelope::after {
+      content: "💌";
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 20px;
+    }
+    .envelope:hover { transform: translateY(-3px) rotate(-1deg); }
+    .envelope.opened { opacity: 0.7; }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(0, 0, 0, 0.7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .overlay[hidden] { display: none; }
+    .letter {
+      background: #fffaf3;
+      color: #3b2323;
+      border-radius: 14px;
+      max-width: 440px;
+      width: 100%;
+      padding: 26px 22px 20px;
+      text-align: left;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+      animation: pop 0.35s ease;
+    }
+    .letter h3 { margin: 0 0 10px; color: #b30000; font-size: 18px; }
+    .letter p { font-family: var(--hand); font-size: 26px; line-height: 1.35; margin: 0 0 16px; white-space: pre-line; }
+    .letter button {
+      background: #c62828;
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 10px 22px;
+      font-size: 15px;
+    }
+    @keyframes pop { from { transform: scale(0.85); opacity: 0; } to { transform: none; opacity: 1; } }
+
+    /* Question */
+    .q-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 24px;
+      align-items: center;
+      justify-content: center;
+      margin-top: 26px;
+      min-height: 120px;
+    }
+    .q-buttons button {
+      border: none;
+      border-radius: 999px;
+      color: #fff;
+      font-size: 22px;
+      padding: 12px 32px;
+      transition: transform 0.3s ease;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+    }
+    #yes { background: #c62828; z-index: 2; box-shadow: 0 0 28px rgba(255, 92, 138, 0.45); }
+    #no { background: #4a5b55; z-index: 30; white-space: nowrap; touch-action: none; }
+    #no.runaway { position: fixed; transition: left 0.25s ease, top 0.25s ease; }
+    #plea { min-height: 1.5em; font-size: 17px; color: var(--muted); margin-top: 10px; }
+
+    /* Discharge */
+    .summary {
+      background: var(--panel);
+      border: 1px solid var(--pink);
+      border-radius: 16px;
+      padding: 20px 18px;
+      text-align: left;
+      font-family: var(--mono);
+      font-size: 15px;
+      line-height: 1.9;
+      margin: 16px auto 0;
+      max-width: 460px;
+      box-shadow: 0 0 30px rgba(255, 92, 138, 0.25);
+      position: relative;
+      z-index: 6;
+    }
+    .summary b { color: var(--muted); font-weight: normal; display: inline-block; min-width: 11ch; }
+    .special { font-family: var(--hand); font-size: clamp(30px, 8vw, 40px); color: var(--pink); margin: 18px 0 6px; position: relative; z-index: 6; }
+    .ghost {
+      background: transparent;
+      border: 1px solid var(--line);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 10px 22px;
+      font-size: 15px;
+      margin-top: 18px;
+      position: relative;
+      z-index: 6;
+    }
+
+    /* ---------------- Bottom nav ---------------- */
+
+    #nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      padding-bottom: max(12px, env(safe-area-inset-bottom));
+      background: linear-gradient(transparent, rgba(5, 13, 11, 0.95) 35%);
+    }
+    #nav[hidden] { display: none; }
+    #nav button {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 10px 18px;
+      font-size: 15px;
+      min-width: 92px;
+    }
+    #nav button.next { background: var(--green); color: #04140d; border-color: var(--green); font-weight: bold; }
+    #nav button:disabled { opacity: 0.3; cursor: default; }
+    #nav button.invisible { visibility: hidden; }
+    .dots { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+    .dots span { width: 8px; height: 8px; border-radius: 50%; background: rgba(134, 171, 156, 0.35); }
+    .dots span.on { background: var(--green); box-shadow: 0 0 8px var(--green); }
+
+    /* ---------------- Hearts ---------------- */
+
+    .heart {
+      position: fixed;
+      pointer-events: none;
+      user-select: none;
+      z-index: 5;
+      will-change: transform, opacity;
+    }
+    .heart.float { bottom: -40px; animation: floatUp linear forwards; }
+    .heart.burst { animation: burst 1.4s ease-out forwards; z-index: 40; }
+
+    @keyframes floatUp {
+      0% { transform: translate(0, 0) rotate(0deg); opacity: 0; }
+      10% { opacity: 0.9; }
+      100% { transform: translate(var(--drift), -110vh) rotate(var(--spin)); opacity: 0; }
+    }
+    @keyframes burst {
+      0% { transform: translate(-50%, -50%) scale(0.3); opacity: 1; }
+      100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.2); opacity: 0; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .heart { display: none; }
+      .reveal { transition: none; }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ===== Persistent bedside monitor ===== -->
+  <header id="monitor">
+    <div class="ecg-wrap">
+      <canvas id="ecg"></canvas>
+      <div class="ecg-label">II&nbsp;&nbsp;×1&nbsp;&nbsp;<span id="status">STANDBY</span></div>
+    </div>
+    <div class="vitals">
+      <div class="vital hr">
+        <span class="label">HR <span id="beat-heart">♥</span></span>
+        <span class="value" id="hr">--</span>
+        <span class="unit">bpm</span>
+      </div>
+      <div class="vital spo2">
+        <span class="label">SpO₂</span>
+        <span class="value" id="spo2">--</span>
+        <span class="unit">%</span>
+      </div>
+    </div>
+    <button id="sound" aria-label="Mute sound" title="Sound on/off">🔊</button>
+  </header>
+
+  <main id="tour">
+
+    <!-- 0. Gate -->
+    <section class="step active" data-step="gate">
+      <div class="inner">
+        <span class="tag">Confidential · Patient file #1402</span>
+        <h1>A case that needs your attention, <span class="pink" data-her></span></h1>
+        <div class="file-card">
+          <div><b>Patient:</b> <span data-me></span></div>
+          <div><b>Ward:</b> Cardiology (heart matters)</div>
+          <div><b>Assigned:</b> Nurse <span data-her></span> 🩺</div>
+          <div><b>Priority:</b> <span class="pink">Urgent ♥</span></div>
+        </div>
+        <input id="pw" type="password" autocomplete="off" placeholder="Enter access code" hidden />
+        <div id="pw-msg"></div>
+        <button class="primary" id="begin">Begin assessment →</button>
+        <p class="muted" style="font-size:14px;margin-top:16px;">Sound on for the full experience 🔊</p>
+      </div>
+    </section>
+
+    <!-- 1. Admission -->
+    <section class="step" data-step="admission">
+      <div class="inner">
+        <span class="tag">Admission notes</span>
+        <svg id="heart-ecg" viewBox="0 0 600 120" aria-hidden="true"><path id="heart-path" /></svg>
+        <div class="chart-lines">
+          <div class="reveal"><b>Chief complaint:</b> severe symptoms of missing <span data-her></span></div>
+          <div class="reveal"><b>Onset:</b> <span id="met-date"></span>, and getting worse every day</div>
+          <div class="reveal"><b>Symptoms:</b> smiling at phone, checking texts, a fast heart</div>
+          <div class="reveal"><b>Diagnosis:</b> <span class="pink">hopelessly in love ♥</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Distance -->
+    <section class="step" data-step="distance">
+      <div class="inner">
+        <span class="tag">GPS tracking</span>
+        <svg id="gps" viewBox="0 0 300 340" aria-hidden="true"></svg>
+        <div class="muted mono" style="font-size:14px;">Distance between us</div>
+        <div class="big-number" id="km">0 km</div>
+        <div class="reveal" id="hearts-distance" style="margin-top:18px;">
+          <div class="muted mono" style="font-size:14px;">Distance between our hearts</div>
+          <div class="big-number pinkglow" id="km2">0 km</div>
+          <p class="lead">Every one of those kilometres is worth it for you.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Heartbeats -->
+    <section class="step" data-step="heartbeats">
+      <div class="inner">
+        <span class="tag">Telemetry since <span id="met-date-2"></span></span>
+        <h2>Since the day we met, my heart has beaten</h2>
+        <div class="big-number pinkglow" id="beats">0</div>
+        <p class="muted mono" style="margin:6px 0 0;">times, and counting ♥</p>
+        <div class="counters">
+          <div class="counter"><div class="n" id="c-days">0</div><div class="l">days</div></div>
+          <div class="counter"><div class="n" id="c-hours">0</div><div class="l">hours</div></div>
+          <div class="counter"><div class="n" id="c-mins">0</div><div class="l">mins</div></div>
+          <div class="counter"><div class="n" id="c-secs">0</div><div class="l">secs</div></div>
+        </div>
+        <p class="lead">Every single one of those beats has a little bit of you in it.</p>
+      </div>
+    </section>
+
+    <!-- 4. Vitals -->
+    <section class="step" data-step="vitals">
+      <div class="inner">
+        <span class="tag">Vitals chart</span>
+        <h2>Current vitals</h2>
+        <p class="muted" style="margin:0;">Recorded by: someone who can't stop thinking about you</p>
+        <div class="tiles">
+          <div class="tile" style="--c: var(--green)"><div class="k">Heart rate</div><div class="v">↑↑↑</div><div class="d">Spikes every time your name lights up my phone</div></div>
+          <div class="tile" style="--c: var(--cyan)"><div class="k">SpO₂</div><div class="v">100%</div><div class="d">You're my oxygen</div></div>
+          <div class="tile" style="--c: var(--pink)"><div class="k">B.P.</div><div class="v">B.P.</div><div class="d">Butterflies Present, chronic</div></div>
+          <div class="tile" style="--c: var(--yellow)"><div class="k">Temp</div><div class="v">Rising 🔥</div><div class="d">Whenever you smile</div></div>
+          <div class="tile" style="--c: var(--pink)"><div class="k">Blood sugar</div><div class="v">Critical</div><div class="d">Too much Mishtie. No treatment wanted.</div></div>
+          <div class="tile" style="--c: var(--cyan)"><div class="k">Sleep</div><div class="v">Low</div><div class="d">Up late waiting for you to finish your shift</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Prescription -->
+    <section class="step" data-step="rx">
+      <div class="inner">
+        <span class="tag">Treatment plan</span>
+        <div class="rx">
+          <div class="rx-head"><strong>Love Clinic ♥</strong><span>Reg. no. 14-02</span></div>
+          <div class="rx-meta">Patient: <span data-her></span> &nbsp;·&nbsp; Date: <span id="rx-date"></span></div>
+          <div class="stamp">APPROVED ♥</div>
+          <div class="rx-symbol">℞</div>
+          <ol>
+            <li>Hugs: 1 tab, three times daily</li>
+            <li>Forehead kisses: SOS, as needed</li>
+            <li>Long calls: every night after shift</li>
+            <li>Me: 1 unit, for life</li>
+          </ol>
+          <div class="refill">Refills: unlimited ♾️</div>
+          <div class="sign" data-me></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. Case history -->
+    <section class="step" data-step="history">
+      <div class="inner">
+        <span class="tag">Case history</span>
+        <h2>Our story so far</h2>
+        <div class="timeline" id="timeline"></div>
+      </div>
+    </section>
+
+    <!-- 7. Open when -->
+    <section class="step" data-step="openwhen">
+      <div class="inner">
+        <span class="tag">Take-home care</span>
+        <h2>For the days I can't be there</h2>
+        <p class="muted" style="margin:0;">Open only when needed (or whenever, I won't tell)</p>
+        <div class="envelopes" id="envelopes"></div>
+      </div>
+    </section>
+
+    <!-- 8. The question -->
+    <section class="step" data-step="question">
+      <div class="inner">
+        <span class="tag">Final assessment</span>
+        <h1><span data-her></span>, will you be my Valentine? 💖</h1>
+        <div class="q-buttons">
+          <button id="yes">Yes 💕</button>
+          <button id="no">No 💔</button>
+        </div>
+        <div id="plea">&nbsp;</div>
+      </div>
+    </section>
+
+    <!-- 9. Discharge -->
+    <section class="step" data-step="discharge">
+      <div class="inner">
+        <span class="tag">Discharge summary</span>
+        <h1 style="position:relative;z-index:6;">You said <span class="pink">YES!</span> 💖</h1>
+        <div class="summary">
+          <div><b>Patient:</b> <span data-me></span></div>
+          <div><b>Diagnosis:</b> hopelessly in love</div>
+          <div><b>Treatment:</b> <span data-her></span> said Yes</div>
+          <div><b>Condition:</b> <span class="green">stable, very happy</span></div>
+          <div><b>Prognosis:</b> <span class="pink">forever ♥</span></div>
+          <div id="followup-row"><b>Follow-up:</b> <span id="followup"></span></div>
+        </div>
+        <p class="special" id="special-line"></p>
+        <button class="ghost" id="replay">↺ Replay the tour</button>
+      </div>
+    </section>
+
+  </main>
+
+  <nav id="nav" hidden>
+    <button id="back">← Back</button>
+    <div class="dots" id="dots"></div>
+    <button id="next" class="next">Next →</button>
+  </nav>
+
+  <div class="overlay" id="letter" hidden>
+    <div class="letter" role="dialog" aria-modal="true" aria-labelledby="letter-title">
+      <h3 id="letter-title"></h3>
+      <p id="letter-body"></p>
+      <button id="letter-close">Close ♥</button>
+    </div>
+  </div>
+
+  <script>
+    /* ================================================================
+       EDIT THESE to make it yours. Everything on the page comes from here.
+       ================================================================ */
+    const CONFIG = {
+      herName: "Amisha",
+      myName: "Your Valentine",           // ← CHANGE ME: your name (shown as the patient and the signature)
+
+      metOn: "2025-02-14T00:00:00+05:30", // ← CHANGE ME: the day you met (YYYY-MM-DD)
+
+      me:  { name: "Bangalore", lat: 12.9716, lon: 77.5946 }, // ← swap these two if needed
+      her: { name: "Shimla",    lat: 31.1048, lon: 77.1734 },
+
+      // Next time you'll see each other (or null to hide)
+      nextMeeting: "2027-02-14T00:00:00+05:30", // ← CHANGE ME
+
+      // Optional: lock the page with a code only she knows, e.g. "mishtie". null = no lock.
+      password: null,
+      passwordHint: "Hint: what I call you 💕",
+
+      // Her special line on the final screen
+      specialLine: "Tu lagii muu bitiii 💘",
+
+      // Optional: put an mp3 in the tour/ folder and write its name here, e.g. "song.mp3".
+      // null = play the little love tune the browser makes by itself.
+      song: null,
+
+      // Case history. Put photos in tour/photos/ and write their names here.
+      memories: [
+        { date: "✎ Date", title: "The day we met",         text: "✎ Write how it happened…",            photo: "photos/1.jpg" },
+        { date: "✎ Date", title: "Our first long call",    text: "✎ What did we talk about for hours?", photo: "photos/2.jpg" },
+        { date: "✎ Date", title: "When I knew",            text: "✎ The moment you knew it was her.",   photo: "photos/3.jpg" },
+        { date: "Today",  title: "Still falling for you",  text: "And it keeps getting better.",         photo: null },
+      ],
+
+      // "Open when…" letters
+      openWhen: [
+        { label: "Open after a long night shift",
+          message: "You spent all night taking care of everyone else.\nNow it's your turn. Eat something warm, drink some water and sleep. I'll be right here when you wake up. 💤" },
+        { label: "Open when you miss me",
+          message: "Close your eyes and count to three.\nThat's how fast I'd be there if I could. The kilometres are just a number; I'm one call away, always. 📞" },
+        { label: "Open when a patient was rude",
+          message: "They have no idea how lucky they are to have you.\nYou are kind, brave and brilliant, and I am so proud of you. 💪" },
+        { label: "Open when you can't sleep",
+          message: "Put your hand on your heart.\nFeel that? Same rhythm as mine. Now breathe slowly and think of us on our next day together. 🌙" },
+        { label: "Open when you need a smile",
+          message: "Hi. You're cute.\nThat's it. That's the message. 😄" },
+        { label: "Open when you doubt yourself",
+          message: "You chose a job where you hold people's lives in your hands, and you do it with a smile.\nThere is nothing you can't do. 🌟" },
+      ],
+    };
+
+    /* ================================================================ */
+
+    const $ = (s, el = document) => el.querySelector(s);
+    const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+    const fmtIN = new Intl.NumberFormat("en-IN");
+    const fmtDate = (d) => d.toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
+
+    // Fill names & static text
+    $$("[data-her]").forEach((el) => (el.textContent = CONFIG.herName));
+    $$("[data-me]").forEach((el) => (el.textContent = CONFIG.myName));
+    const metDate = new Date(CONFIG.metOn);
+    $("#met-date").textContent = fmtDate(metDate);
+    $("#met-date-2").textContent = fmtDate(metDate);
+    $("#rx-date").textContent = fmtDate(new Date());
+    $("#special-line").textContent = CONFIG.specialLine;
+    document.title = `Patient File: ${CONFIG.herName}'s Valentine`;
+
+    /* ---------------- Audio ---------------- */
+
+    let actx = null;
+    let master = null;
+    let soundOn = true;
+    let musicPlaying = false;
+    let songEl = null;
+
+    function ensureAudio() {
+      try {
+        if (!actx) {
+          const C = window.AudioContext || window.webkitAudioContext;
+          if (!C) return;
+          actx = new C();
+          master = actx.createGain();
+          master.gain.value = soundOn ? 1 : 0;
+          master.connect(actx.destination);
+        }
+        if (actx.state === "suspended") actx.resume();
+      } catch (e) { /* no audio, that's fine */ }
+    }
+
+    function tone(freq, start, dur, type, gain) {
+      if (!actx) return;
+      const osc = actx.createOscillator();
+      const g = actx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      g.gain.setValueAtTime(0, start);
+      g.gain.linearRampToValueAtTime(gain, start + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      osc.connect(g).connect(master);
+      osc.start(start);
+      osc.stop(start + dur + 0.05);
+    }
+
+    function blip(freq, vol = 0.04, dur = 0.09) {
+      if (!actx || !soundOn) return;
+      tone(freq, actx.currentTime + 0.005, dur, "sine", vol);
+    }
+
+    $("#sound").addEventListener("click", () => {
+      soundOn = !soundOn;
+      ensureAudio();
+      if (master) master.gain.value = soundOn ? 1 : 0;
+      if (songEl) songEl.muted = !soundOn;
+      $("#sound").textContent = soundOn ? "🔊" : "🔇";
+      $("#sound").setAttribute("aria-label", soundOn ? "Mute sound" : "Unmute sound");
+    });
+
+    /* ---------------- ECG monitor ---------------- */
+
+    const canvas = $("#ecg");
+    const ctx = canvas.getContext("2d");
+    const hrEl = $("#hr");
+    const spo2El = $("#spo2");
+    const statusEl = $("#status");
+    const beatHeart = $("#beat-heart");
+
+    const ecg = { w: 0, h: 0, x: 0, lastY: null, phase: 0, hr: 72, targetHR: 72, running: false };
+
+    function resizeEcg() {
+      const dpr = window.devicePixelRatio || 1;
+      const r = canvas.getBoundingClientRect();
+      canvas.width = Math.max(1, Math.round(r.width * dpr));
+      canvas.height = Math.max(1, Math.round(r.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ecg.w = r.width;
+      ecg.h = r.height;
+      ecg.x = 0;
+      ecg.lastY = null;
+      ctx.clearRect(0, 0, ecg.w, ecg.h);
+    }
+    window.addEventListener("resize", resizeEcg);
+    resizeEcg();
+
+    const gauss = (p, mu, s) => Math.exp(-((p - mu) ** 2) / (2 * s * s));
+    function wave(p) {
+      return 0.12 * gauss(p, 0.15, 0.025)   // P
+           - 0.12 * gauss(p, 0.27, 0.008)   // Q
+           + 1.00 * gauss(p, 0.30, 0.010)   // R
+           - 0.24 * gauss(p, 0.325, 0.010)  // S
+           + 0.28 * gauss(p, 0.52, 0.040);  // T
+    }
+
+    let alarm = false;
+    let lastAlarmBeep = 0;
+
+    function onBeat() {
+      beatHeart.classList.add("pulse");
+      setTimeout(() => beatHeart.classList.remove("pulse"), 110);
+      if (!musicPlaying && !alarm) blip(ecg.hr > 120 ? 1046 : 880, 0.03);
+    }
+
+    let lastT = performance.now();
+    function frame(t) {
+      const dt = Math.min(0.05, (t - lastT) / 1000);
+      lastT = t;
+
+      ecg.hr += (ecg.targetHR - ecg.hr) * Math.min(1, dt * 1.5);
+
+      const speed = 110; // px per second
+      const n = Math.max(1, Math.ceil((speed * dt) / 2));
+      const color = alarm ? "#ff3b3b" : "#39ff88";
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.lineJoin = "round";
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 6;
+
+      for (let i = 0; i < n; i++) {
+        const sdt = dt / n;
+        let y = ecg.h * 0.62;
+        if (ecg.running) {
+          ecg.phase += (sdt * ecg.hr) / 60;
+          if (ecg.phase >= 1) { ecg.phase -= 1; onBeat(); }
+          y -= wave(ecg.phase) * ecg.h * 0.5;
+        }
+        const nx = ecg.x + speed * sdt;
+        if (nx > ecg.w) { ecg.x = 0; ecg.lastY = null; continue; }
+        ctx.clearRect(nx, 0, 16, ecg.h);
+        if (ecg.lastY !== null) {
+          ctx.beginPath();
+          ctx.moveTo(ecg.x, ecg.lastY);
+          ctx.lineTo(nx, y);
+          ctx.stroke();
+        }
+        ecg.x = nx;
+        ecg.lastY = y;
+      }
+
+      if (ecg.running) hrEl.textContent = Math.round(ecg.hr);
+
+      if (alarm && actx && soundOn && t - lastAlarmBeep > 500) {
+        lastAlarmBeep = t;
+        tone(988, actx.currentTime + 0.01, 0.14, "square", 0.025);
+        tone(784, actx.currentTime + 0.2, 0.14, "square", 0.025);
+      }
+
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+
+    function setStatus(text) { statusEl.textContent = text; }
+
+    function setAlarm(on) {
+      if (alarm === on) return;
+      alarm = on;
+      document.body.classList.toggle("alarm", on);
+      if (on) {
+        ecg.targetHR = 180;
+        setStatus("⚠ CODE RED: WRONG BUTTON");
+      }
+    }
+
+    /* ---------------- Tour navigation ---------------- */
+
+    const steps = $$(".step");
+    const nav = $("#nav");
+    const backBtn = $("#back");
+    const nextBtn = $("#next");
+    const dots = $("#dots");
+    let cur = 0;
+
+    const STEP = {
+      gate:       { hr: 72,  status: "STANDBY" },
+      admission:  { hr: 76,  status: "SINUS RHYTHM" },
+      distance:   { hr: 82,  status: "SINUS RHYTHM · MISSING YOU" },
+      heartbeats: { hr: 88,  status: "SINUS RHYTHM" },
+      vitals:     { hr: 96,  status: "MILD TACHYCARDIA" },
+      rx:         { hr: 90,  status: "RESPONDING TO TREATMENT" },
+      history:    { hr: 100, status: "TACHYCARDIA · CAUSE: MEMORIES" },
+      openwhen:   { hr: 92,  status: "SINUS RHYTHM" },
+      question:   { hr: 112, status: "AWAITING YOUR ANSWER…" },
+      discharge:  { hr: 120, status: "♥ HAPPY RHYTHM ♥" },
+    };
+
+    for (let i = 1; i < steps.length; i++) dots.appendChild(document.createElement("span"));
+
+    const enter = {};
+
+    function go(i) {
+      if (i < 0 || i >= steps.length) return;
+      steps[cur].classList.remove("active");
+      cur = i;
+      const s = steps[cur];
+      s.classList.add("active");
+      s.scrollTop = 0;
+      const name = s.dataset.step;
+      setAlarm(false);
+      ecg.targetHR = STEP[name].hr;
+      setStatus(STEP[name].status);
+      updateNav();
+      if (enter[name]) enter[name](s);
+    }
+
+    function updateNav() {
+      const name = steps[cur].dataset.step;
+      nav.hidden = name === "gate" || name === "discharge";
+      backBtn.disabled = cur <= 1;
+      nextBtn.classList.toggle("invisible", name === "question");
+      $$("span", dots).forEach((d, k) => d.classList.toggle("on", k === cur - 1));
+    }
+
+    backBtn.addEventListener("click", () => cur > 1 && go(cur - 1));
+    nextBtn.addEventListener("click", () => canGoNext() && go(cur + 1));
+    function canGoNext() {
+      const name = steps[cur].dataset.step;
+      return name !== "gate" && name !== "question" && name !== "discharge";
+    }
+    document.addEventListener("keydown", (e) => {
+      if (!$("#letter").hidden) { if (e.key === "Escape") closeLetter(); return; }
+      if (e.target.tagName === "INPUT") return;
+      if (e.key === "ArrowRight" && canGoNext()) go(cur + 1);
+      if (e.key === "ArrowLeft" && cur > 1 && steps[cur].dataset.step !== "discharge") go(cur - 1);
+    });
+
+    /* ---------------- 0. Gate ---------------- */
+
+    const pw = $("#pw");
+    if (CONFIG.password) pw.hidden = false;
+
+    function begin() {
+      if (CONFIG.password) {
+        const ok = pw.value.trim().toLowerCase() === String(CONFIG.password).trim().toLowerCase();
+        if (!ok) {
+          $("#pw-msg").textContent = "Access denied. " + (CONFIG.passwordHint || "");
+          pw.classList.remove("shake");
+          void pw.offsetWidth;
+          pw.classList.add("shake");
+          return;
+        }
+      }
+      ensureAudio();
+      ecg.running = true;
+      spo2El.textContent = "100";
+      go(1);
+    }
+    $("#begin").addEventListener("click", begin);
+    pw.addEventListener("keydown", (e) => { if (e.key === "Enter") begin(); });
+
+    /* ---------------- 1. Admission: ECG that turns into a heart ---------------- */
+
+    (function buildHeartPath() {
+      const pts = [[0, 80], [120, 80], [130, 72], [140, 80], [158, 80], [166, 90], [178, 8], [190, 104], [200, 80], [330, 80]];
+      const cx = 360, tipY = 80, s = 2.3;
+      // Parametric heart, starting and ending at its bottom tip (t = π … 3π).
+      for (let k = 0; k <= 140; k++) {
+        const t = Math.PI + (k / 140) * 2 * Math.PI;
+        const x = 16 * Math.sin(t) ** 3;
+        const y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+        pts.push([cx + s * x, tipY - s * (y + 17)]);
+      }
+      pts.push([390, 80], [600, 80]);
+      $("#heart-path").setAttribute("d", "M" + pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" L"));
+      $("#heart-ecg").setAttribute("viewBox", "0 -10 600 110");
+    })();
+
+    const timers = [];
+    function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
+    function clearTimers() { while (timers.length) clearTimeout(timers.pop()); }
+
+    enter.admission = (s) => {
+      clearTimers();
+      const path = $("#heart-path");
+      const len = path.getTotalLength();
+      path.classList.remove("done");
+      path.style.transition = "none";
+      path.style.strokeDasharray = len;
+      path.style.strokeDashoffset = len;
+      void path.getBoundingClientRect();
+      path.style.transition = "stroke-dashoffset 3.2s ease-in-out";
+      path.style.strokeDashoffset = 0;
+      later(() => path.classList.add("done"), 3200);
+      const lines = $$(".reveal", s);
+      lines.forEach((l) => l.classList.remove("show"));
+      lines.forEach((l, k) => later(() => l.classList.add("show"), 1200 + k * 700));
+    };
+
+    /* ---------------- 2. Distance ---------------- */
+
+    function haversineKm(a, b) {
+      const R = 6371, toRad = (d) => (d * Math.PI) / 180;
+      const dLat = toRad(b.lat - a.lat), dLon = toRad(b.lon - a.lon);
+      const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLon / 2) ** 2;
+      return 2 * R * Math.asin(Math.sqrt(h));
+    }
+    const distanceKm = Math.round(haversineKm(CONFIG.me, CONFIG.her));
+
+    const gps = $("#gps");
+    const NS = "http://www.w3.org/2000/svg";
+    function svg(tag, attrs, parent = gps) {
+      const el = document.createElementNS(NS, tag);
+      for (const k in attrs) el.setAttribute(k, attrs[k]);
+      parent.appendChild(el);
+      return el;
+    }
+
+    // Simple projection that fits both points with padding.
+    const lats = [CONFIG.me.lat, CONFIG.her.lat], lons = [CONFIG.me.lon, CONFIG.her.lon];
+    const span = Math.max(Math.max(...lats) - Math.min(...lats), Math.max(...lons) - Math.min(...lons), 4);
+    const midLat = (lats[0] + lats[1]) / 2, midLon = (lons[0] + lons[1]) / 2;
+    const scale = 230 / span;
+    const proj = (p) => [150 + (p.lon - midLon) * scale, 170 - (p.lat - midLat) * scale];
+
+    for (let x = 10; x <= 290; x += 20) svg("line", { x1: x, y1: 0, x2: x, y2: 340, class: "gridline" });
+    for (let y = 10; y <= 330; y += 20) svg("line", { x1: 0, y1: y, x2: 300, y2: y, class: "gridline" });
+
+    const [ax, ay] = proj(CONFIG.me);
+    const [bx, by] = proj(CONFIG.her);
+    const route = svg("path", { d: `M${ax},${ay} Q${(ax + bx) / 2 + 60},${(ay + by) / 2} ${bx},${by}`, class: "route" });
+
+    function placeCity(p, [x, y], cls, label) {
+      svg("circle", { cx: x, cy: y, r: 9, class: `ring ${cls}` });
+      svg("circle", { cx: x, cy: y, r: 6, class: `blip ${cls}` });
+      const right = x < 200;
+      const tx = right ? x - 14 : x + 14;
+      const anchor = right ? "end" : "start";
+      const t = svg("text", { x: tx, y: y - 2, "text-anchor": anchor });
+      t.textContent = `${p.name} (${label})`;
+      const c = svg("text", { x: tx, y: y + 13, "text-anchor": anchor, class: "coord" });
+      c.textContent = `${p.lat.toFixed(2)}°N ${p.lon.toFixed(2)}°E`;
+    }
+    placeCity(CONFIG.me, [ax, ay], "me", "me");
+    placeCity(CONFIG.her, [bx, by], "her", "you");
+
+    const traveller = svg("text", { x: ax, y: ay, "text-anchor": "middle", "dominant-baseline": "middle", style: "font-size:20px" });
+    traveller.textContent = "💌";
+
+    let rafs = [];
+    function animate(duration, fn, done) {
+      const start = performance.now();
+      const id = { v: 0 };
+      const step = (t) => {
+        const k = Math.min(1, (t - start) / duration);
+        fn(k);
+        if (k < 1) id.v = requestAnimationFrame(step);
+        else if (done) done();
+      };
+      id.v = requestAnimationFrame(step);
+      rafs.push(id);
+    }
+    function cancelAnims() { rafs.forEach((r) => cancelAnimationFrame(r.v)); rafs = []; }
+    const ease = (k) => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
+
+    enter.distance = (s) => {
+      clearTimers();
+      cancelAnims();
+      const len = route.getTotalLength();
+      route.style.strokeDasharray = "6 6";
+      const kmEl = $("#km"), km2 = $("#km2"), second = $("#hearts-distance");
+      second.classList.remove("show");
+      kmEl.textContent = "0 km";
+      km2.textContent = fmtIN.format(distanceKm) + " km";
+      later(() => {
+        animate(3200, (k) => {
+          const e = ease(k);
+          const pt = route.getPointAtLength(len * e);
+          traveller.setAttribute("x", pt.x);
+          traveller.setAttribute("y", pt.y);
+          kmEl.textContent = fmtIN.format(Math.round(distanceKm * e)) + " km";
+        }, () => {
+          later(() => {
+            second.classList.add("show");
+            later(() => animate(2200, (k) => {
+              km2.textContent = fmtIN.format(Math.round(distanceKm * (1 - ease(k)))) + " km";
+            }, () => {
+              km2.textContent = "0 km 💞";
+              ecg.targetHR = 96;
+              setStatus("♥ HEARTS IN SYNC ♥");
+            }), 900);
+          }, 600);
+        });
+      }, 500);
+    };
+
+    /* ---------------- 3. Heartbeats ---------------- */
+
+    const AVG_BPM = 72;
+    let beatTimer = null;
+    function updateBeats() {
+      const ms = Math.max(0, Date.now() - metDate.getTime());
+      const mins = ms / 60000;
+      $("#beats").textContent = fmtIN.format(Math.floor(mins * AVG_BPM));
+      const totalSecs = Math.floor(ms / 1000);
+      $("#c-days").textContent = fmtIN.format(Math.floor(totalSecs / 86400));
+      $("#c-hours").textContent = Math.floor((totalSecs % 86400) / 3600);
+      $("#c-mins").textContent = Math.floor((totalSecs % 3600) / 60);
+      $("#c-secs").textContent = totalSecs % 60;
+    }
+    enter.heartbeats = () => {
+      clearTimers();
+      updateBeats();
+      clearInterval(beatTimer);
+      beatTimer = setInterval(() => {
+        if (steps[cur].dataset.step !== "heartbeats") { clearInterval(beatTimer); return; }
+        updateBeats();
+      }, 250);
+    };
+
+    /* ---------------- 6. Case history ---------------- */
+
+    const timeline = $("#timeline");
+    for (const m of CONFIG.memories) {
+      const e = document.createElement("div");
+      e.className = "entry";
+      e.innerHTML = `<div class="when"></div><div class="what"></div><div class="card"></div>`;
+      e.querySelector(".when").textContent = m.date;
+      e.querySelector(".what").textContent = m.title;
+      const card = e.querySelector(".card");
+      const ph = document.createElement("div");
+      ph.className = "ph";
+      ph.textContent = m.photo ? "📷" : "💞";
+      if (m.photo) {
+        const img = new Image();
+        img.alt = m.title;
+        img.loading = "lazy";
+        img.onload = () => ph.replaceWith(img);
+        img.src = m.photo;
+      }
+      card.appendChild(ph);
+      const txt = document.createElement("div");
+      txt.className = "txt";
+      txt.textContent = m.text;
+      card.appendChild(txt);
+      timeline.appendChild(e);
+    }
+
+    /* ---------------- 7. Open when ---------------- */
+
+    const letter = $("#letter");
+    const envelopes = $("#envelopes");
+    CONFIG.openWhen.forEach((o) => {
+      const b = document.createElement("button");
+      b.className = "envelope";
+      b.textContent = o.label;
+      b.addEventListener("click", () => {
+        b.classList.add("opened");
+        $("#letter-title").textContent = o.label;
+        $("#letter-body").textContent = o.message;
+        letter.hidden = false;
+        blip(660, 0.05, 0.15);
+        $("#letter-close").focus();
+      });
+      envelopes.appendChild(b);
+    });
+    function closeLetter() { letter.hidden = true; }
+    $("#letter-close").addEventListener("click", closeLetter);
+    letter.addEventListener("click", (e) => { if (e.target === letter) closeLetter(); });
+
+    /* ---------------- 8. The question ---------------- */
+
+    const yesBtn = $("#yes");
+    const noBtn = $("#no");
+    const plea = $("#plea");
+    const noTexts = [
+      "No 💔", "Are you sure? 🥺", "Really sure?? 😢", `Think again, ${CONFIG.herName}!`,
+      "Pleaseee 🙏", "Nurse, the patient is crashing!", "I'll be very sad…",
+      "Okay now you're just playing 😤", "Last chance!",
+    ];
+    const pleas = [
+      "", "Hmm, that button seems shy 👀", "The Yes button is right there 💕",
+      "Patient's heart rate is climbing…", "It keeps getting bigger… just saying",
+      "Doctor's orders: press Yes 🩺", "Resistance is futile 💘",
+      "Even the button wants you to say yes", "Okay, I'll make it easy for you…",
+    ];
+    let attempts = 0, yesScale = 1, lastMove = 0, noActive = true, answered = false;
+
+    function distToRect(x, y, r) {
+      const dx = Math.max(r.left - x, 0, x - r.right);
+      const dy = Math.max(r.top - y, 0, y - r.bottom);
+      return Math.hypot(dx, dy);
+    }
+
+    function moveNo() {
+      const now = Date.now();
+      if (now - lastMove < 150 || !noActive) return;
+      lastMove = now;
+      attempts++;
+
+      setAlarm(true);
+      later(() => { if (!answered && steps[cur].dataset.step === "question") calmDown(); }, 1400);
+
+      if (attempts >= noTexts.length) {
+        noActive = false;
+        noBtn.textContent = "Yes 💕";
+        noBtn.style.background = "#c62828";
+        noBtn.classList.remove("runaway");
+        noBtn.style.left = noBtn.style.top = "";
+        plea.textContent = "See? Both buttons agree 😄";
+        return;
+      }
+
+      noBtn.textContent = noTexts[attempts];
+      plea.textContent = pleas[attempts];
+      yesScale += 0.22;
+      yesBtn.style.transform = `scale(${yesScale})`;
+
+      const pad = 12;
+      const top = $("#monitor").getBoundingClientRect().bottom + pad;
+      const bottom = window.innerHeight - ($("#nav").offsetHeight || 70) - pad;
+      const rect = noBtn.getBoundingClientRect();
+      const maxX = Math.max(pad, window.innerWidth - rect.width - pad);
+      const maxY = Math.max(top, bottom - rect.height);
+      const yesRect = yesBtn.getBoundingClientRect();
+      let x, y, tries = 0;
+      do {
+        x = pad + Math.random() * (maxX - pad);
+        y = top + Math.random() * (maxY - top);
+        tries++;
+      } while (
+        tries < 25 &&
+        (distToRect(x + rect.width / 2, y + rect.height / 2, yesRect) < rect.width / 2 + 30 ||
+         Math.hypot(x - rect.left, y - rect.top) < 120)
+      );
+      noBtn.classList.add("runaway");
+      noBtn.style.left = x + "px";
+      noBtn.style.top = y + "px";
+    }
+
+    function calmDown() {
+      setAlarm(false);
+      ecg.targetHR = STEP.question.hr;
+      setStatus(STEP.question.status);
+    }
+
+    noBtn.addEventListener("mouseenter", () => noActive && moveNo());
+    noBtn.addEventListener("pointerdown", (e) => { if (noActive) { e.preventDefault(); moveNo(); } });
+    noBtn.addEventListener("click", () => {
+      if (noActive) moveNo();
+      else if (Date.now() - lastMove > 400) sayYes(noBtn); // don't accept the same tap that turned it into Yes
+    });
+    yesBtn.addEventListener("click", () => sayYes(yesBtn));
+
+    document.addEventListener("pointermove", (e) => {
+      if (answered || steps[cur].dataset.step !== "question" || e.pointerType === "touch") return;
+      const dNo = noActive ? distToRect(e.clientX, e.clientY, noBtn.getBoundingClientRect()) : Infinity;
+      const dYes = distToRect(e.clientX, e.clientY, yesBtn.getBoundingClientRect());
+      if (dNo < 70) {
+        setAlarm(true);
+      } else if (dYes < 60) {
+        setAlarm(false);
+        ecg.targetHR = 150;
+        setStatus("TACHYCARDIA · CAUSE: YOU 😍");
+      } else if (alarm || ecg.targetHR !== STEP.question.hr) {
+        calmDown();
+      }
+    });
+
+    /* ---------------- 9. Discharge ---------------- */
+
+    const heartChars = ["💖", "💕", "💘", "💗", "💓", "❤️", "🌹"];
+    function burstHearts(cx, cy, count) {
+      for (let i = 0; i < count; i++) {
+        const h = document.createElement("span");
+        h.className = "heart burst";
+        h.textContent = heartChars[Math.floor(Math.random() * heartChars.length)];
+        const a = Math.random() * Math.PI * 2, d = 120 + Math.random() * 260;
+        h.style.left = cx + "px";
+        h.style.top = cy + "px";
+        h.style.fontSize = 18 + Math.random() * 26 + "px";
+        h.style.setProperty("--dx", Math.cos(a) * d + "px");
+        h.style.setProperty("--dy", Math.sin(a) * d + "px");
+        document.body.appendChild(h);
+        setTimeout(() => h.remove(), 1500);
+      }
+    }
+    function floatHeart() {
+      const h = document.createElement("span");
+      h.className = "heart float";
+      h.textContent = heartChars[Math.floor(Math.random() * heartChars.length)];
+      h.style.left = Math.random() * 100 + "vw";
+      h.style.fontSize = 16 + Math.random() * 26 + "px";
+      const dur = 5 + Math.random() * 5;
+      h.style.animationDuration = dur + "s";
+      h.style.setProperty("--drift", Math.random() * 160 - 80 + "px");
+      h.style.setProperty("--spin", Math.random() * 80 - 40 + "deg");
+      document.body.appendChild(h);
+      setTimeout(() => h.remove(), dur * 1000 + 100);
+    }
+
+    function sayYes(btn) {
+      if (answered) return;
+      answered = true;
+      const r = btn.getBoundingClientRect();
+      noBtn.style.display = "none";
+      setAlarm(false);
+      go(steps.findIndex((s) => s.dataset.step === "discharge"));
+      burstHearts(r.left + r.width / 2, r.top + r.height / 2, 40);
+      setTimeout(() => burstHearts(window.innerWidth / 2, window.innerHeight / 2, 30), 500);
+      for (let i = 0; i < 25; i++) setTimeout(floatHeart, i * 120);
+      setInterval(floatHeart, 380);
+      startMusic();
+    }
+
+    const nextMeet = CONFIG.nextMeeting ? new Date(CONFIG.nextMeeting) : null;
+    if (!nextMeet || isNaN(nextMeet)) $("#followup-row").hidden = true;
+    function updateFollowup() {
+      if (!nextMeet) return;
+      const ms = nextMeet - Date.now();
+      if (ms <= 0) { $("#followup").textContent = "today! 💞"; return; }
+      const d = Math.floor(ms / 86400000), h = Math.floor((ms % 86400000) / 3600000), m = Math.floor((ms % 3600000) / 60000);
+      $("#followup").textContent = `see you in ${d}d ${h}h ${m}m`;
+    }
+    enter.discharge = () => { updateFollowup(); setInterval(updateFollowup, 30000); };
+
+    $("#replay").addEventListener("click", () => location.reload());
+
+    /* ---------------- Music ---------------- */
+
+    function startMusic() {
+      musicPlaying = true;
+      if (CONFIG.song) {
+        songEl = new Audio(CONFIG.song);
+        songEl.loop = true;
+        songEl.muted = !soundOn;
+        songEl.play().catch(() => synthTune());
+        songEl.addEventListener("error", synthTune, { once: true });
+        return;
+      }
+      synthTune();
+    }
+
+    let tuneStarted = false;
+    function synthTune() {
+      if (tuneStarted) return;
+      tuneStarted = true;
+      ensureAudio();
+      if (!actx) return;
+      const beat = 60 / 84;
+      const note = (name) => {
+        const semis = { C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 }[name[0]] + (parseInt(name.slice(-1), 10) - 4) * 12;
+        return 440 * Math.pow(2, semis / 12);
+      };
+      const chords = [["C3", "G3", "C4", "E4"], ["A2", "E3", "A3", "C4"], ["F2", "C3", "F3", "A3"], ["G2", "D3", "G3", "B3"]];
+      const melody = [
+        ["E5", 1], ["G5", 1], ["C6", 1.5], ["B5", 0.5], ["A5", 1], ["C6", 1], ["E5", 2],
+        ["F5", 1], ["A5", 1], ["G5", 1], ["F5", 1], ["D5", 1.5], ["E5", 0.5], ["G5", 2],
+        ["E5", 1], ["G5", 1], ["C6", 1.5], ["D6", 0.5], ["E6", 1], ["C6", 1], ["A5", 2],
+        ["F5", 1], ["A5", 1], ["G5", 1], ["E5", 1], ["D5", 2], ["C5", 2],
+      ];
+      const LOOP = 32; // beats
+      let next = actx.currentTime + 0.1;
+      function scheduleLoop(t0) {
+        for (let bar = 0; bar < 8; bar++) {
+          const c = chords[bar % 4];
+          for (let i = 0; i < 8; i++) {
+            tone(note(c[[0, 1, 2, 3, 2, 1, 2, 3][i]]), t0 + (bar * 4 + i * 0.5) * beat, beat * 1.2, "triangle", 0.06);
+          }
+        }
+        let t = 0;
+        for (const [nm, len] of melody) {
+          tone(note(nm), t0 + t * beat, len * beat * 1.1, "sine", 0.11);
+          tone(note(nm) * 2, t0 + t * beat, len * beat * 0.5, "sine", 0.02);
+          t += len;
+        }
+      }
+      function scheduler() {
+        while (next < actx.currentTime + 1) { scheduleLoop(next); next += LOOP * beat; }
+      }
+      scheduler();
+      setInterval(scheduler, 250);
+    }
+  </script>
+</body>
+</html>
