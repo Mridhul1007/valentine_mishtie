@@ -2,114 +2,461 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Will You Be My Valentine?</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Amisha, Will You Be My Valentine?</title>
 
   <style>
+    * { box-sizing: border-box; }
+
+    html, body { height: 100%; margin: 0; }
+
     body {
-      font-family: "Arial", sans-serif;
+      font-family: "Trebuchet MS", "Arial", sans-serif;
       text-align: center;
-      background: #ffe6e6;
-      padding-top: 100px;
+      background: linear-gradient(160deg, #ffe6ea 0%, #ffd1dc 100%);
+      color: #4a2c2c;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+      overflow: hidden;
       transition: background 1.5s ease;
     }
 
+    body.celebrate {
+      background: linear-gradient(160deg, #ffc2d1 0%, #ff8fab 100%);
+    }
+
     h1 {
-      font-size: 42px;
+      font-size: clamp(28px, 7vw, 46px);
       color: #800000;
+      margin: 0 0 12px;
+    }
+
+    .subtitle {
+      font-size: clamp(16px, 4vw, 20px);
+      margin: 0 0 24px;
+      min-height: 1.4em;
+    }
+
+    #buttons {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
     }
 
     button {
-      font-size: 24px;
+      font-family: inherit;
+      font-size: 22px;
       padding: 12px 32px;
-      margin: 25px;
       cursor: pointer;
       border: none;
-      border-radius: 10px;
-      transition: all 0.3s ease;
+      border-radius: 999px;
+      color: white;
+      box-shadow: 0 6px 18px rgba(160, 0, 40, 0.25);
+      transition: transform 0.3s ease, font-size 0.3s ease, padding 0.3s ease;
+      -webkit-tap-highlight-color: transparent;
     }
 
-    #yes {
-      background: #c62828;
-      color: white;
-    }
+    #yes { background: #c62828; z-index: 2; }
+    #yes:hover { filter: brightness(1.1); }
 
     #no {
       background: #f28b82;
-      color: white;
+      z-index: 3;
+      white-space: nowrap;
+      touch-action: none;
     }
 
-    #yes:hover {
-      transform: scale(1.05);
+    #no.runaway {
+      position: fixed;
+      transition: left 0.25s ease, top 0.25s ease;
     }
 
     #love-message {
       display: none;
-      margin-top: 60px;
+      max-width: 560px;
+      position: relative;
+      z-index: 5;
       animation: fadeIn 1.6s ease forwards;
     }
 
     #love-message h2 {
-      font-size: 36px;
-      color: #b30000;
+      font-size: clamp(28px, 7vw, 40px);
+      color: #9b0019;
+      margin: 0 0 16px;
     }
 
     #love-message p {
-      font-size: 20px;
-      color: #4a2c2c;
-      max-width: 520px;
-      margin: 20px auto;
+      font-size: clamp(17px, 4.2vw, 20px);
       line-height: 1.7;
+      margin: 14px auto;
+    }
+
+    #love-message .special {
+      font-size: clamp(22px, 5.5vw, 28px);
+      font-weight: bold;
+      color: #b30000;
+    }
+
+    .big-heart {
+      font-size: 72px;
+      display: inline-block;
+      animation: beat 1.1s ease-in-out infinite;
+    }
+
+    #music-toggle {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      font-size: 16px;
+      padding: 8px 16px;
+      background: rgba(255, 255, 255, 0.85);
+      color: #9b0019;
+      display: none;
+      z-index: 10;
+    }
+
+    .heart {
+      position: fixed;
+      pointer-events: none;
+      user-select: none;
+      z-index: 4;
+      will-change: transform, opacity;
+    }
+
+    .heart.float {
+      bottom: -40px;
+      animation: floatUp linear forwards;
+    }
+
+    .heart.burst {
+      animation: burst 1.4s ease-out forwards;
     }
 
     @keyframes fadeIn {
-      from {
-        opacity: 0;
-        transform: translateY(30px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
+      from { opacity: 0; transform: translateY(30px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes beat {
+      0%, 100% { transform: scale(1); }
+      15%      { transform: scale(1.2); }
+      30%      { transform: scale(1); }
+      45%      { transform: scale(1.15); }
+    }
+
+    @keyframes floatUp {
+      0%   { transform: translate(0, 0) rotate(0deg); opacity: 0; }
+      10%  { opacity: 1; }
+      100% { transform: translate(var(--drift), -110vh) rotate(var(--spin)); opacity: 0; }
+    }
+
+    @keyframes burst {
+      0%   { transform: translate(-50%, -50%) scale(0.3); opacity: 1; }
+      100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.2); opacity: 0; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .heart, .big-heart { animation-duration: 0.01ms !important; }
     }
   </style>
 </head>
 
 <body>
 
-  <h1>Will you be my Valentine? 💖</h1>
+  <div id="question">
+    <h1>Amisha, will you be my Valentine? 💖</h1>
+    <p class="subtitle" id="subtitle">&nbsp;</p>
 
-  <div id="buttons">
-    <button id="no">No 💔</button>
-    <button id="yes">Yes 💕</button>
+    <div id="buttons">
+      <button id="yes">Yes 💕</button>
+      <button id="no">No 💔</button>
+    </div>
   </div>
 
   <div id="love-message">
-    <h2>💖 I knew you would 💖</h2>
+    <div class="big-heart">💖</div>
+    <h2>I knew you would, Amisha!</h2>
     <p>
-      Some choices feel inevitable only after they’re made.  
+      Some choices feel inevitable only after they’re made.
       Thank you for choosing me — not just today, but in all the quiet moments that follow.
-      Tu lagii muu bitiii
     </p>
+    <p class="special">Tu lagii muu bitiii 💘</p>
   </div>
+
+  <button id="music-toggle" aria-label="Pause music">🔊 Music</button>
 
   <script>
     const noBtn = document.getElementById("no");
     const yesBtn = document.getElementById("yes");
+    const question = document.getElementById("question");
     const loveMessage = document.getElementById("love-message");
-    const buttons = document.getElementById("buttons");
+    const subtitle = document.getElementById("subtitle");
+    const musicToggle = document.getElementById("music-toggle");
 
-    noBtn.addEventListener("mouseenter", () => {
-      const x = Math.random() * (window.innerWidth - 150);
-      const y = Math.random() * (window.innerHeight - 150);
-      noBtn.style.position = "absolute";
+    /* ---------- Make "No" hard to pick ---------- */
+
+    const noTexts = [
+      "No 💔",
+      "Are you sure? 🥺",
+      "Really sure?? 😢",
+      "Think again, Amisha!",
+      "Pleaseee 🙏",
+      "You're breaking my heart 💔",
+      "I'll be very sad...",
+      "Okay, now you're just playing 😤",
+      "Last chance!",
+    ];
+    const pleas = [
+      "",
+      "Hmm, that button seems shy 👀",
+      "The Yes button is right there 💕",
+      "It keeps getting bigger... just saying",
+      "Come on, you know you want to 😌",
+      "My heart can't take this 🥹",
+      "Resistance is futile 💘",
+      "Even the button wants you to say yes",
+      "Okay, I'll make it easy for you...",
+    ];
+
+    let attempts = 0;
+    let yesScale = 1;
+    let lastMove = 0;
+
+    function moveNo() {
+      const now = Date.now();
+      if (now - lastMove < 150) return; // avoid double-firing (touch + mouse)
+      lastMove = now;
+
+      attempts++;
+
+      if (attempts >= noTexts.length) {
+        // She tried hard enough: "No" gives up and becomes another Yes.
+        noBtn.textContent = "Yes 💕";
+        noBtn.style.background = "#c62828";
+        noBtn.classList.remove("runaway");
+        noBtn.style.left = noBtn.style.top = "";
+        noBtn.removeEventListener("mouseenter", moveNo);
+        noBtn.removeEventListener("pointerdown", onNoPointer);
+        noBtn.onclick = sayYes;
+        subtitle.textContent = "See? Both buttons agree 😄";
+        return;
+      }
+
+      noBtn.textContent = noTexts[attempts];
+      subtitle.textContent = pleas[attempts];
+
+      yesScale += 0.25;
+      yesBtn.style.transform = `scale(${yesScale})`;
+
+      const pad = 16;
+      const rect = noBtn.getBoundingClientRect();
+      const maxX = Math.max(pad, window.innerWidth - rect.width - pad);
+      const maxY = Math.max(pad, window.innerHeight - rect.height - pad);
+
+      // Pick a spot that's not right on top of the Yes button or the current position.
+      const yesRect = yesBtn.getBoundingClientRect();
+      let x, y, tries = 0;
+      do {
+        x = pad + Math.random() * (maxX - pad);
+        y = pad + Math.random() * (maxY - pad);
+        tries++;
+      } while (
+        tries < 20 &&
+        (overlaps(x, y, rect, yesRect) || Math.hypot(x - rect.left, y - rect.top) < 120)
+      );
+
+      noBtn.classList.add("runaway");
       noBtn.style.left = x + "px";
       noBtn.style.top = y + "px";
-    });
+    }
 
-    yesBtn.addEventListener("click", () => {
-      buttons.style.display = "none";
-      document.body.style.background = "#ffd6d6";
+    function overlaps(x, y, rect, other) {
+      return !(
+        x + rect.width < other.left - 20 ||
+        x > other.right + 20 ||
+        y + rect.height < other.top - 20 ||
+        y > other.bottom + 20
+      );
+    }
+
+    function onNoPointer(e) {
+      e.preventDefault();
+      moveNo();
+    }
+
+    noBtn.addEventListener("mouseenter", moveNo);       // desktop hover
+    noBtn.addEventListener("pointerdown", onNoPointer); // phone tap
+    noBtn.onclick = moveNo;                             // keyboard Enter/Space
+
+    /* ---------- Celebrate the Yes ---------- */
+
+    const heartChars = ["💖", "💕", "💘", "💗", "💓", "❤️", "🌹"];
+
+    function burstHearts(cx, cy, count) {
+      for (let i = 0; i < count; i++) {
+        const h = document.createElement("span");
+        h.className = "heart burst";
+        h.textContent = heartChars[Math.floor(Math.random() * heartChars.length)];
+        const angle = Math.random() * Math.PI * 2;
+        const dist = 120 + Math.random() * 260;
+        h.style.left = cx + "px";
+        h.style.top = cy + "px";
+        h.style.fontSize = 18 + Math.random() * 26 + "px";
+        h.style.setProperty("--dx", Math.cos(angle) * dist + "px");
+        h.style.setProperty("--dy", Math.sin(angle) * dist + "px");
+        document.body.appendChild(h);
+        setTimeout(() => h.remove(), 1500);
+      }
+    }
+
+    function floatHeart() {
+      const h = document.createElement("span");
+      h.className = "heart float";
+      h.textContent = heartChars[Math.floor(Math.random() * heartChars.length)];
+      h.style.left = Math.random() * 100 + "vw";
+      h.style.fontSize = 16 + Math.random() * 28 + "px";
+      const duration = 5 + Math.random() * 5;
+      h.style.animationDuration = duration + "s";
+      h.style.setProperty("--drift", (Math.random() * 160 - 80) + "px");
+      h.style.setProperty("--spin", (Math.random() * 80 - 40) + "deg");
+      document.body.appendChild(h);
+      setTimeout(() => h.remove(), duration * 1000 + 100);
+    }
+
+    let celebrated = false;
+
+    function sayYes(e) {
+      if (celebrated) return;
+      celebrated = true;
+
+      const btn = (e && e.currentTarget) || yesBtn;
+      const r = btn.getBoundingClientRect();
+
+      question.style.display = "none";
+      noBtn.style.display = "none";
+      document.body.classList.add("celebrate");
       loveMessage.style.display = "block";
+
+      burstHearts(r.left + r.width / 2, r.top + r.height / 2, 40);
+      setTimeout(() => burstHearts(window.innerWidth / 2, window.innerHeight / 2, 30), 500);
+
+      for (let i = 0; i < 25; i++) setTimeout(floatHeart, i * 120);
+      setInterval(floatHeart, 350);
+
+      startMusic();
+    }
+
+    yesBtn.addEventListener("click", sayYes);
+
+    /* ---------- Music (a little love tune played by the browser) ---------- */
+
+    let audioCtx = null;
+    let master = null;
+    let musicTimer = null;
+    let nextNoteTime = 0;
+
+    // A gentle, original I–vi–IV–V tune in C major.
+    const BPM = 84;
+    const beat = 60 / BPM;
+    const n = (name) => {
+      const notes = { C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 };
+      const octave = parseInt(name.slice(-1), 10);
+      const semis = notes[name[0]] + (octave - 4) * 12;
+      return 440 * Math.pow(2, semis / 12);
+    };
+    const chords = [
+      ["C3", "G3", "C4", "E4"],
+      ["A2", "E3", "A3", "C4"],
+      ["F2", "C3", "F3", "A3"],
+      ["G2", "D3", "G3", "B3"],
+    ];
+    const melody = [
+      // [note or null, beats]
+      ["E5", 1], ["G5", 1], ["C6", 1.5], ["B5", 0.5],
+      ["A5", 1], ["C6", 1], ["E5", 2],
+      ["F5", 1], ["A5", 1], ["G5", 1], ["F5", 1],
+      ["D5", 1.5], ["E5", 0.5], ["G5", 2],
+      ["E5", 1], ["G5", 1], ["C6", 1.5], ["D6", 0.5],
+      ["E6", 1], ["C6", 1], ["A5", 2],
+      ["F5", 1], ["A5", 1], ["G5", 1], ["E5", 1],
+      ["D5", 2], ["C5", 2],
+    ];
+    // Precompute melody start times (in beats); the melody is 32 beats long.
+    const melodyEvents = [];
+    { let t = 0; for (const [note, len] of melody) { melodyEvents.push([t, note, len]); t += len; } }
+    const LOOP_BEATS = 32; // 8 bars of 4 beats
+
+    function tone(freq, start, dur, type, gain) {
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      g.gain.setValueAtTime(0, start);
+      g.gain.linearRampToValueAtTime(gain, start + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      osc.connect(g).connect(master);
+      osc.start(start);
+      osc.stop(start + dur + 0.05);
+    }
+
+    function scheduleLoop(loopStart) {
+      // Chords: arpeggiated eighth notes, each chord lasts 4 beats, cycle twice.
+      for (let bar = 0; bar < 8; bar++) {
+        const chord = chords[bar % 4];
+        for (let i = 0; i < 8; i++) {
+          const t = loopStart + (bar * 4 + i * 0.5) * beat;
+          const note = chord[[0, 1, 2, 3, 2, 1, 2, 3][i]];
+          tone(n(note), t, beat * 1.2, "triangle", 0.07);
+        }
+      }
+      // Melody on top, soft bell-like.
+      for (const [t, note, len] of melodyEvents) {
+        const start = loopStart + t * beat;
+        tone(n(note), start, len * beat * 1.1, "sine", 0.12);
+        tone(n(note) * 2, start, len * beat * 0.5, "sine", 0.02);
+      }
+    }
+
+    function scheduler() {
+      while (nextNoteTime < audioCtx.currentTime + 1) {
+        scheduleLoop(nextNoteTime);
+        nextNoteTime += LOOP_BEATS * beat;
+      }
+    }
+
+    function startMusic() {
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        audioCtx = new Ctx();
+        master = audioCtx.createGain();
+        master.gain.value = 0.8;
+        master.connect(audioCtx.destination);
+        nextNoteTime = audioCtx.currentTime + 0.1;
+        scheduler();
+        musicTimer = setInterval(scheduler, 250);
+        musicToggle.style.display = "block";
+      } catch (err) {
+        /* no sound available; the hearts still work */
+      }
+    }
+
+    musicToggle.addEventListener("click", () => {
+      if (!audioCtx) return;
+      if (audioCtx.state === "running") {
+        audioCtx.suspend();
+        musicToggle.textContent = "🔇 Music";
+        musicToggle.setAttribute("aria-label", "Play music");
+      } else {
+        audioCtx.resume();
+        musicToggle.textContent = "🔊 Music";
+        musicToggle.setAttribute("aria-label", "Pause music");
+      }
     });
   </script>
 
