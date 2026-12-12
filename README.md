@@ -29,3 +29,10 @@ such as recent Chrome on Android; other browsers get the same content drawn with
 
 Personal details are in `3d/config.js`. Globe land dots come from Natural Earth (public domain) via
 `world-atlas`, generated into `3d/land.js`.
+
+## The runaway "No" on phones (`shared/touch-runaway.js`)
+
+Phones have no cursor to chase the No button, so on touch screens all three pages use a shared script:
+the No button trembles next to Yes, runs away from any finger that comes near it (or jumps to the far
+side if touched directly), then keeps wandering around the screen faster after each try. Computers
+keep the original hover-to-jump behaviour.

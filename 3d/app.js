@@ -1204,10 +1204,9 @@ const distToRect = (x, y, r) => Math.hypot(Math.max(r.left - x, 0, x - r.right),
 
 function calmDown() { setAlarm(false); ecg.targetHR = STEP.question.hr; setStatus(STEP.question.status); }
 
-function moveNo() {
-  const now = Date.now();
-  if (now - lastMove < 150 || !noActive) return;
-  lastMove = now;
+// One try at pressing No: alarm, new text, bigger Yes. Returns false once No gives up.
+function registerAttempt() {
+  lastMove = Date.now();
   attempts++;
   setAlarm(true);
   later(() => { if (!answered && STEP_NAMES[cur] === "question") calmDown(); }, 1400);
@@ -1220,39 +1219,78 @@ function moveNo() {
     noBtn.style.left = noBtn.style.top = "";
     $(".q-buttons").appendChild(noBtn);
     plea.textContent = "See? Both buttons agree 😄";
-    return;
+    return false;
   }
   noBtn.textContent = noTexts[attempts];
   plea.textContent = pleas[attempts];
   yesScale += 0.22;
   yesBtn.style.transform = `scale(${yesScale})`;
+  yesBtn.style.margin = `${(yesScale - 1) * 24}px ${(yesScale - 1) * 44}px`; // make room so the grown Yes doesn't cover anything
+  return true;
+}
 
-  // Fly off: leave the panel so it can go anywhere on screen.
+function noBounds() {
+  const pad = 12;
+  return {
+    left: pad,
+    top: $("#monitor").getBoundingClientRect().bottom + pad,
+    right: window.innerWidth - pad,
+    bottom: window.innerHeight - (nav.offsetHeight || 70) - pad,
+  };
+}
+
+// Leave the panel so the button can go anywhere on screen.
+function detachNo() {
   if (noBtn.parentElement !== document.body) document.body.appendChild(noBtn);
+  noBtn.classList.add("runaway");
+}
+
+// Desktop: fly off to somewhere else on the screen.
+function moveNo() {
+  if (!noActive || Date.now() - lastMove < 150) return;
+  if (!registerAttempt()) return;
+
+  detachNo();
   noBtn.classList.remove("runaway");
   void noBtn.offsetWidth;
   noBtn.classList.add("runaway");
-  const pad = 12;
-  const top = $("#monitor").getBoundingClientRect().bottom + pad;
-  const bottom = window.innerHeight - (nav.offsetHeight || 70) - pad;
+  const b = noBounds();
   const rect = { width: noBtn.offsetWidth, height: noBtn.offsetHeight, left: noBtn.offsetLeft, top: noBtn.offsetTop }; // ignores the fly-in scale
-  const maxX = Math.max(pad, window.innerWidth - rect.width - pad);
-  const maxY = Math.max(top, bottom - rect.height);
+  const maxX = Math.max(b.left, b.right - rect.width);
+  const maxY = Math.max(b.top, b.bottom - rect.height);
   const yesRect = yesBtn.getBoundingClientRect();
   let x, y, tries = 0;
   do {
-    x = pad + Math.random() * (maxX - pad);
-    y = top + Math.random() * (maxY - top);
+    x = b.left + Math.random() * (maxX - b.left);
+    y = b.top + Math.random() * (maxY - b.top);
     tries++;
   } while (tries < 25 && (distToRect(x + rect.width / 2, y + rect.height / 2, yesRect) < rect.width / 2 + 30 || Math.hypot(x - rect.left, y - rect.top) < 120));
   noBtn.style.left = x + "px";
   noBtn.style.top = y + "px";
 }
 
-noBtn.addEventListener("mouseenter", () => noActive && moveNo());
-noBtn.addEventListener("pointerdown", (e) => { if (noActive) { e.preventDefault(); moveNo(); } });
+// Phones: No trembles, runs from the finger and keeps wandering (shared/touch-runaway.js).
+const touchRun = window.TouchRunaway
+  ? window.TouchRunaway({
+      noBtn,
+      yesBtn,
+      isActive: () => noActive && !answered,
+      isShown: () => STEP_NAMES[cur] === "question",
+      bounds: noBounds,
+      detach: detachNo,
+      attempt: registerAttempt,
+      attempts: () => attempts,
+    })
+  : { handlesTouch: false, recentTouch: () => false };
+
+noBtn.addEventListener("mouseenter", () => noActive && !touchRun.recentTouch() && moveNo());
+noBtn.addEventListener("pointerdown", (e) => {
+  if (!noActive) return;
+  e.preventDefault();
+  if (e.pointerType !== "touch" || !touchRun.handlesTouch) moveNo();
+});
 noBtn.addEventListener("click", () => {
-  if (noActive) moveNo();
+  if (noActive) { if (!touchRun.recentTouch()) moveNo(); }
   else if (Date.now() - lastMove > 400) sayYes();
 });
 yesBtn.addEventListener("click", sayYes);
