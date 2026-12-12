@@ -190,6 +190,7 @@
 
   <button id="music-toggle" aria-label="Pause music">🔊 Music</button>
 
+  <script src="shared/touch-runaway.js"></script>
   <script>
     const noBtn = document.getElementById("no");
     const yesBtn = document.getElementById("yes");
@@ -226,25 +227,22 @@
     let attempts = 0;
     let yesScale = 1;
     let lastMove = 0;
+    let converted = false;
 
-    function moveNo() {
-      const now = Date.now();
-      if (now - lastMove < 150) return; // avoid double-firing (touch + mouse)
-      lastMove = now;
-
+    // One try at pressing No: new text, bigger Yes. Returns false once No gives up.
+    function registerAttempt() {
+      lastMove = Date.now();
       attempts++;
 
       if (attempts >= noTexts.length) {
         // She tried hard enough: "No" gives up and becomes another Yes.
+        converted = true;
         noBtn.textContent = "Yes 💕";
         noBtn.style.background = "#c62828";
         noBtn.classList.remove("runaway");
         noBtn.style.left = noBtn.style.top = "";
-        noBtn.removeEventListener("mouseenter", moveNo);
-        noBtn.removeEventListener("pointerdown", onNoPointer);
-        noBtn.onclick = sayYes;
         subtitle.textContent = "See? Both buttons agree 😄";
-        return;
+        return false;
       }
 
       noBtn.textContent = noTexts[attempts];
@@ -252,6 +250,14 @@
 
       yesScale += 0.25;
       yesBtn.style.transform = `scale(${yesScale})`;
+      yesBtn.style.margin = `${(yesScale - 1) * 24}px ${(yesScale - 1) * 44}px`; // make room so the grown Yes stays on screen
+      return true;
+    }
+
+    // Desktop: jump somewhere else on the screen.
+    function moveNo() {
+      if (converted || Date.now() - lastMove < 150) return; // avoid double-firing
+      if (!registerAttempt()) return;
 
       const pad = 16;
       const rect = noBtn.getBoundingClientRect();
@@ -284,14 +290,35 @@
       );
     }
 
-    function onNoPointer(e) {
-      e.preventDefault();
-      moveNo();
-    }
+    // Phones: No trembles, runs from the finger and keeps wandering (shared/touch-runaway.js).
+    const touchRun = window.TouchRunaway
+      ? TouchRunaway({
+          noBtn,
+          yesBtn,
+          isActive: () => !converted,
+          isShown: () => !celebrated,
+          bounds: () => ({ left: 12, top: 12, right: window.innerWidth - 12, bottom: window.innerHeight - 12 }),
+          detach: () => noBtn.classList.add("runaway"),
+          attempt: registerAttempt,
+          attempts: () => attempts,
+        })
+      : { handlesTouch: false, recentTouch: () => false };
 
-    noBtn.addEventListener("mouseenter", moveNo);       // desktop hover
-    noBtn.addEventListener("pointerdown", onNoPointer); // phone tap
-    noBtn.onclick = moveNo;                             // keyboard Enter/Space
+    noBtn.addEventListener("mouseenter", () => {        // desktop hover
+      if (!converted && !touchRun.recentTouch()) moveNo();
+    });
+    noBtn.addEventListener("pointerdown", (e) => {
+      if (converted) return;
+      e.preventDefault();
+      if (e.pointerType !== "touch" || !touchRun.handlesTouch) moveNo();
+    });
+    noBtn.addEventListener("click", (e) => {            // keyboard Enter/Space, or the converted Yes
+      if (converted) {
+        if (Date.now() - lastMove > 400) sayYes(e);       // not the same tap that turned it into Yes
+        return;
+      }
+      if (!touchRun.recentTouch()) moveNo();
+    });
 
     /* ---------- Celebrate the Yes ---------- */
 

@@ -831,6 +831,7 @@
     </div>
   </div>
 
+  <script src="../shared/touch-runaway.js"></script>
   <script>
     /* ================================================================
        EDIT THESE to make it yours. Everything on the page comes from here.
@@ -1374,10 +1375,9 @@
       return Math.hypot(dx, dy);
     }
 
-    function moveNo() {
-      const now = Date.now();
-      if (now - lastMove < 150 || !noActive) return;
-      lastMove = now;
+    // One try at pressing No: alarm, new text, bigger Yes. Returns false once No gives up.
+    function registerAttempt() {
+      lastMove = Date.now();
       attempts++;
 
       setAlarm(true);
@@ -1390,25 +1390,41 @@
         noBtn.classList.remove("runaway");
         noBtn.style.left = noBtn.style.top = "";
         plea.textContent = "See? Both buttons agree 😄";
-        return;
+        return false;
       }
 
       noBtn.textContent = noTexts[attempts];
       plea.textContent = pleas[attempts];
       yesScale += 0.22;
       yesBtn.style.transform = `scale(${yesScale})`;
+      yesBtn.style.margin = `${(yesScale - 1) * 24}px ${(yesScale - 1) * 44}px`; // make room so the grown Yes stays on screen
+      return true;
+    }
 
+    function noBounds() {
       const pad = 12;
-      const top = $("#monitor").getBoundingClientRect().bottom + pad;
-      const bottom = window.innerHeight - ($("#nav").offsetHeight || 70) - pad;
+      return {
+        left: pad,
+        top: $("#monitor").getBoundingClientRect().bottom + pad,
+        right: window.innerWidth - pad,
+        bottom: window.innerHeight - ($("#nav").offsetHeight || 70) - pad,
+      };
+    }
+
+    // Desktop: jump somewhere else on the screen.
+    function moveNo() {
+      if (!noActive || Date.now() - lastMove < 150) return;
+      if (!registerAttempt()) return;
+
+      const b = noBounds();
       const rect = noBtn.getBoundingClientRect();
-      const maxX = Math.max(pad, window.innerWidth - rect.width - pad);
-      const maxY = Math.max(top, bottom - rect.height);
+      const maxX = Math.max(b.left, b.right - rect.width);
+      const maxY = Math.max(b.top, b.bottom - rect.height);
       const yesRect = yesBtn.getBoundingClientRect();
       let x, y, tries = 0;
       do {
-        x = pad + Math.random() * (maxX - pad);
-        y = top + Math.random() * (maxY - top);
+        x = b.left + Math.random() * (maxX - b.left);
+        y = b.top + Math.random() * (maxY - b.top);
         tries++;
       } while (
         tries < 25 &&
@@ -1426,10 +1442,28 @@
       setStatus(STEP.question.status);
     }
 
-    noBtn.addEventListener("mouseenter", () => noActive && moveNo());
-    noBtn.addEventListener("pointerdown", (e) => { if (noActive) { e.preventDefault(); moveNo(); } });
+    // Phones: No trembles, runs from the finger and keeps wandering (shared/touch-runaway.js).
+    const touchRun = window.TouchRunaway
+      ? TouchRunaway({
+          noBtn,
+          yesBtn,
+          isActive: () => noActive && !answered,
+          isShown: () => steps[cur].dataset.step === "question",
+          bounds: noBounds,
+          detach: () => noBtn.classList.add("runaway"),
+          attempt: registerAttempt,
+          attempts: () => attempts,
+        })
+      : { handlesTouch: false, recentTouch: () => false };
+
+    noBtn.addEventListener("mouseenter", () => noActive && !touchRun.recentTouch() && moveNo());
+    noBtn.addEventListener("pointerdown", (e) => {
+      if (!noActive) return;
+      e.preventDefault();
+      if (e.pointerType !== "touch" || !touchRun.handlesTouch) moveNo();
+    });
     noBtn.addEventListener("click", () => {
-      if (noActive) moveNo();
+      if (noActive) { if (!touchRun.recentTouch()) moveNo(); }
       else if (Date.now() - lastMove > 400) sayYes(noBtn); // don't accept the same tap that turned it into Yes
     });
     yesBtn.addEventListener("click", () => sayYes(yesBtn));
