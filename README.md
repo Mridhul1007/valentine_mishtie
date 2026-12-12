@@ -15,3 +15,17 @@ the Bangalore ⟷ Shimla distance, a live heartbeat counter, vitals, a prescript
 
 Everything personal (dates, names, cities, photos, letters, song, optional password) is in the
 `CONFIG` block at the top of the script in `tour/index.html`.
+
+## The 3D version (`3d/`)
+
+The tour rebuilt as a 3D scene with [three.js](https://threejs.org/) (vendored in `3d/vendor/`, MIT licence):
+a glossy beating heart, an ECG line that turns into a heart, a dotted globe with an arc from Bangalore to
+Shimla, a bedside monitor, a clipboard prescription, polaroids on a carousel, floating envelopes, the
+question, and an explosion of hearts. Drag the scene to spin it.
+
+The monitor screen and the prescription are real HTML drawn onto the 3D objects with the
+HTML-in-Canvas API (`<canvas content="drawable">`, `drawElementImage`) in browsers that support it,
+such as recent Chrome on Android; other browsers get the same content drawn with plain canvas.
+
+Personal details are in `3d/config.js`. Globe land dots come from Natural Earth (public domain) via
+`world-atlas`, generated into `3d/land.js`.
