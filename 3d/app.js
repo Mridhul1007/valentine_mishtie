@@ -836,7 +836,7 @@ addStation("history", (spin) => {
     if (m.photo) {
       const img = new Image();
       img.onload = () => { m._img = img; drawPolaroid(i, img); };
-      img.src = m.photo;
+      img.src = new URL(m.photo, import.meta.url).href; // relative to 3d/, like config.js
     }
     const front = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 });
     const f = new THREE.Mesh(new THREE.BoxGeometry(3, 3.6, 0.06), [white, white, white, white, front, white]);
@@ -1330,7 +1330,7 @@ $("#replay").addEventListener("click", () => location.reload());
 function startMusic() {
   musicPlaying = true;
   if (CONFIG.song) {
-    songEl = new Audio(CONFIG.song);
+    songEl = new Audio(new URL(CONFIG.song, import.meta.url).href); // relative to 3d/, like config.js
     songEl.loop = true;
     songEl.muted = !soundOn;
     songEl.play().catch(synthTune);

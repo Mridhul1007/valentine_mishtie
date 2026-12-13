@@ -26,6 +26,7 @@ export const CONFIG = {
   song: null,
 
   // Our story. Photos are shared with the tour: put them in tour/photos/.
+  // Paths here are relative to this 3d/ folder.
   memories: [
     { date: "✎ Date", title: "The day we met",        text: "✎ Write how it happened…",            photo: "../tour/photos/1.jpg" },
     { date: "✎ Date", title: "Our first long call",   text: "✎ What did we talk about for hours?", photo: "../tour/photos/2.jpg" },
